@@ -2,8 +2,8 @@ package org.pepsoft.worldpainter;
 
 import com.google.common.collect.Lists;
 import com.google.common.util.concurrent.AtomicDouble;
-import com.jidesoft.docking.DockContext;
-import com.jidesoft.docking.DockableFrame;
+import org.pepsoft.worldpainter.docking.DockContext;
+import org.pepsoft.worldpainter.docking.DockableFrame;
 import org.jetbrains.annotations.NotNull;
 import org.pepsoft.minecraft.Material;
 import org.pepsoft.util.DesktopUtils;

@@ -1,3 +1,28 @@
+# WorldPainter (MCOS build)
+
+This is the [MCOperatingSystem](https://github.com/MCOperatingSystem) fork of [WorldPainter](https://www.worldpainter.net/) by Pepijn Schmitz ([Captain-Chaos/WorldPainter](https://github.com/Captain-Chaos/WorldPainter)), maintained for Linux. All credit for WorldPainter itself goes to its author and contributors; this fork is licensed under the same GPL version 3.
+
+What is different from upstream:
+
+- **Fully open source.** Upstream needs the commercial JIDE Docking Framework, so nobody but the author can build or ship it. Here the docks are provided by a small plain-Swing docking manager (`org.pepsoft.worldpainter.docking`) and the remaining JIDE controls come from the open source `jide-oss`, so anyone can build it from Maven Central plus WorldPainter's public Maven repo.
+- **Linux packages.** Every release ships a `.deb`, a `.rpm` and an Arch `.pkg.tar.zst`, which install a `worldpainter` command, a `wpscript` command, a menu entry, the icon and a file type for `.world` files. MC OS installs it through the MCOS Store.
+- **Linux fixes.** For example, `worldpainter --safe` starts in safe mode instead of failing.
+
+Releases are tagged `v<upstream version>.mcos<n>`, for example `v2.27.1.mcos1`. Bugs in this build go to [this repository's issues](https://github.com/MCOperatingSystem/WorldPainter/issues), not upstream's.
+
+### Building the packages
+
+Install JDK 17 and Maven, configure a JDK 17 [Maven toolchain](https://maven.apache.org/guides/mini/guide-using-toolchains.html), then:
+
+```sh
+packaging/stage.sh 2.27.1               # builds WorldPainter and lays out out/stage
+packaging/debian/build-deb.sh 2.27.1    # out/worldpainter_2.27.1_all.deb
+```
+
+The rpm and Arch packages are built from the same `out/stage` by `.github/workflows/build.yml`. Workspace layouts saved by the official JIDE build are not compatible; this build falls back to the default layout for them.
+
+---
+
 # WorldPainter
 
 WorldPainter is an interactive map generator for Minecraft. It allows you to "paint" landscapes using similar tools as a regular paint program. Sculpt and mould the terrain, paint materials, trees, snow and ice, etc. onto it, and much more.

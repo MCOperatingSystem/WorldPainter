@@ -1,7 +1,7 @@
 package org.pepsoft.worldpainter.util;
 
-import com.jidesoft.docking.DockContext;
-import com.jidesoft.docking.DockableFrame;
+import org.pepsoft.worldpainter.docking.DockContext;
+import org.pepsoft.worldpainter.docking.DockableFrame;
 import org.pepsoft.util.IconUtils;
 import org.pepsoft.worldpainter.App;
 
@@ -13,7 +13,7 @@ import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
 import java.awt.image.BufferedImageOp;
 
-import static com.jidesoft.docking.DockableFrame.*;
+import static org.pepsoft.worldpainter.docking.DockableFrame.*;
 import static java.awt.GridBagConstraints.HORIZONTAL;
 import static javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER;
 import static javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED;

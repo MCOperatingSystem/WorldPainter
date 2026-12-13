@@ -5,8 +5,8 @@
  */
 package org.pepsoft.worldpainter.palettes;
 
-import com.jidesoft.docking.DockContext;
-import com.jidesoft.docking.DockableFrame;
+import org.pepsoft.worldpainter.docking.DockContext;
+import org.pepsoft.worldpainter.docking.DockableFrame;
 import com.jidesoft.swing.JideLabel;
 import org.jetbrains.annotations.NotNull;
 import org.pepsoft.util.IconUtils;

@@ -5,7 +5,7 @@
 
 package org.pepsoft.worldpainter;
 
-import com.jidesoft.docking.*;
+import org.pepsoft.worldpainter.docking.*;
 import com.jidesoft.swing.JideLabel;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.Nullable;
@@ -91,8 +91,8 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.zip.GZIPInputStream;
 
-import static com.jidesoft.docking.DockContext.DOCK_SIDE_EAST;
-import static com.jidesoft.docking.DockContext.DOCK_SIDE_WEST;
+import static org.pepsoft.worldpainter.docking.DockContext.DOCK_SIDE_EAST;
+import static org.pepsoft.worldpainter.docking.DockContext.DOCK_SIDE_WEST;
 import static java.awt.Color.BLACK;
 import static java.awt.Color.WHITE;
 import static java.awt.GridBagConstraints.HORIZONTAL;

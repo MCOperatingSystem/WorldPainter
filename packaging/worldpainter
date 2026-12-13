@@ -1,0 +1,11 @@
+#!/bin/sh
+# Starts WorldPainter (MCOS build). Needs Java 17 or newer: uses $JAVA_HOME if set, otherwise the default java.
+# Extra JVM options can be given in WORLDPAINTER_JAVA_OPTS, for example WORLDPAINTER_JAVA_OPTS=-Xmx8g
+if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    JAVA="$JAVA_HOME/bin/java"
+else
+    JAVA=java
+fi
+# shellcheck disable=SC2086
+exec "$JAVA" $WORLDPAINTER_JAVA_OPTS -cp "/usr/share/worldpainter/lib/*" \
+    "${WORLDPAINTER_MAIN_CLASS:-org.pepsoft.worldpainter.Main}" "$@"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=WorldPainter
+GenericName=Minecraft Map Editor
+Comment=Paint Minecraft worlds and terrain
+Exec=worldpainter %f
+Icon=worldpainter
+Terminal=false
+Categories=Game;Graphics;
+Keywords=minecraft;map;world;terrain;editor;
+MimeType=application/x-worldpainter-world;
+StartupWMClass=org-pepsoft-worldpainter-Main

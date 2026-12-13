@@ -10,7 +10,6 @@ import ch.qos.logback.classic.joran.JoranConfigurator;
 import ch.qos.logback.core.joran.spi.JoranException;
 import ch.qos.logback.core.util.StatusPrinter;
 import com.jidesoft.plaf.LookAndFeelFactory;
-import com.jidesoft.utils.Lm;
 import org.intellij.lang.annotations.Language;
 import org.pepsoft.util.*;
 import org.pepsoft.util.plugins.PluginManager;
@@ -176,7 +175,10 @@ public class Main {
         // Parse the command line
         File myFile = null;
         for (String arg: args) {
-            if (new File(arg).isFile() && (myFile == null)) {
+            if (arg.trim().equalsIgnoreCase("--safe")) {
+                // Already handled above
+                continue;
+            } else if (new File(arg).isFile() && (myFile == null)) {
                 myFile = new File(arg);
             } else {
                 throw new IllegalArgumentException("Unrecognised or invalid command line option, or file does not exist: " + arg);
@@ -422,18 +424,6 @@ public class Main {
             world = null;
         }
 
-        // Install JIDE licence, if present
-        InputStream in = ClassLoader.getSystemResourceAsStream("jide_licence.properties");
-        if (in != null) {
-            try {
-                Properties jideLicenceProps = new Properties();
-                jideLicenceProps.load(in);
-                Lm.verifyLicense(jideLicenceProps.getProperty("companyName"), jideLicenceProps.getProperty("projectName"), jideLicenceProps.getProperty("licenceKey"));
-            } finally {
-                in.close();
-            }
-        }
-
         final Configuration.LookAndFeel lookAndFeel = (config.getLookAndFeel() != null) ? config.getLookAndFeel() : Configuration.LookAndFeel.SYSTEM;
         SwingUtilities.invokeLater(() -> {
             Configuration myConfig = Configuration.getInstance();
@@ -569,7 +559,7 @@ public class Main {
             "<p>Any worlds you edit with this version <strong>may not be loadable</strong> by the next production version<br>when that is released and <strong>will not be loadable</strong> by the current production version!" +
             "<p><strong>Make backups</strong> of any existing worlds you wish to test with this release, in a safe location." +
             "<p>Any or all work you do with this test release may be lost, and if you don't create backups,<br>you may lose your current worlds." +
-            "<p>Please report bugs on GitHub: https://github.com/Captain-Chaos/WorldPainter" +
+            "<p>Please report bugs on GitHub: https://github.com/MCOperatingSystem/WorldPainter/issues" +
             "<p>Type \"I understand\" below to proceed with testing the next release of WorldPainter:</p></html>";
     private static final String SNAPSHOT_MESSAGE_KEY = "org.pepsoft.worldpainter.snapshotWarning";
 
