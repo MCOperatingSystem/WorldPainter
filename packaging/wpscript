@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs a WorldPainter script from the command line (MCOS build).
+WORLDPAINTER_MAIN_CLASS=org.pepsoft.worldpainter.tools.ScriptingTool exec /usr/bin/worldpainter "$@"

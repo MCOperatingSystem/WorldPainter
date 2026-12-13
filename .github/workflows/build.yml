@@ -1,0 +1,133 @@
+# Builds WorldPainter (MCOS build) and packages it as .deb (Debian, Ubuntu), .rpm (MC OS, Fedora) and Arch
+# .pkg.tar.zst. On a "v*" tag (like v2.27.1.mcos1) the three packages are published as a GitHub release, where the
+# MCOS Store finds them.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Maven toolchain
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/toolchains.xml <<XML
+          <toolchains><toolchain><type>jdk</type><provides><version>17</version></provides>
+          <configuration><jdkHome>$JAVA_HOME</jdkHome></configuration></toolchain></toolchains>
+          XML
+      - name: Version
+        id: version
+        run: |
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            base=$(sed -n 's|.*<version>\([0-9.]*\)-SNAPSHOT</version>.*|\1|p' WorldPainter/pom.xml | head -1)
+            version=$base.dev$(date -u +%Y%m%d%H%M)
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Test the docking panels
+        run: xvfb-run mvn -B -q -f WorldPainter/pom.xml -pl WPGUI -am test -Dtest=DefaultDockingManagerTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Build and stage
+        run: |
+          version=${{ steps.version.outputs.version }}
+          # dev builds keep a plain numeric WorldPainter version; only the package version carries .devN
+          packaging/stage.sh "$(sed -E 's/\.dev[0-9]+$//' <<<"$version")"
+      - name: Build the .deb
+        run: |
+          packaging/debian/build-deb.sh "${{ steps.version.outputs.version }}"
+          dpkg-deb -I out/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-stage
+          path: out/stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-deb
+          path: out/*.deb
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+  rpm:
+    needs: build
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: worldpainter-stage
+          path: out/stage
+      - name: Build the .rpm
+        run: |
+          dnf -y install rpm-build
+          chmod +x out/stage/usr/bin/*
+          rpmbuild -bb --define "wp_version ${{ needs.build.outputs.version }}" \
+              --define "stage_dir $PWD/out/stage" packaging/worldpainter.spec
+          cp ~/rpmbuild/RPMS/noarch/*.rpm out/
+          rpm -qip out/*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-rpm
+          path: out/*.rpm
+
+  arch:
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: worldpainter-stage
+          path: out/stage
+      - name: Build the Arch package
+        run: |
+          pacman -Syu --noconfirm --needed base-devel
+          chmod +x out/stage/usr/bin/*
+          useradd -m builder
+          mkdir /tmp/pkg && cp packaging/arch/PKGBUILD /tmp/pkg/
+          sed -i "s/^pkgver=.*/pkgver=${{ needs.build.outputs.version }}/" /tmp/pkg/PKGBUILD
+          chown -R builder /tmp/pkg
+          # nodeps: Java is only needed to run it, not to pack it
+          su builder -c "cd /tmp/pkg && WORLDPAINTER_STAGE='$PWD/out/stage' makepkg --nodeps --noconfirm"
+          cp /tmp/pkg/*.pkg.tar.zst out/
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-arch
+          path: out/*.pkg.tar.zst
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, rpm, arch]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: worldpainter-{deb,rpm,arch}
+          path: out
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l out
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "WorldPainter $GITHUB_REF_NAME" --generate-notes
+          fi
