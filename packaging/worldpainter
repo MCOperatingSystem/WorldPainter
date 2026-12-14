@@ -1,11 +1,95 @@
-#!/bin/sh
-# Starts WorldPainter (MCOS build). Needs Java 17 or newer: uses $JAVA_HOME if set, otherwise the default java.
+#!/bin/bash
+# Starts WorldPainter (MCOS build).
+#
+# WorldPainter needs Java 17 or newer *with* its graphics libraries. Many systems have several Java installs (for
+# Minecraft) and the default one can be too old or a "headless" runtime without graphics, which can't open a window.
+# So this picks a suitable one: $JAVA_HOME, then the system default, then any other install under /usr/lib/jvm
+# (newest first). Output goes to ~/.local/share/worldpainter/logs/launcher.log; if WorldPainter can't start, a message
+# says why.
+#
 # Extra JVM options can be given in WORLDPAINTER_JAVA_OPTS, for example WORLDPAINTER_JAVA_OPTS=-Xmx8g
-if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
-    JAVA="$JAVA_HOME/bin/java"
-else
-    JAVA=java
+
+logs="${XDG_DATA_HOME:-$HOME/.local/share}/worldpainter/logs"
+mkdir -p "$logs"
+log="$logs/launcher.log"
+
+java_major() { # Java home -> major version, from its "release" file
+    local v
+    v=$(sed -n 's/^JAVA_VERSION="\([^"]*\)".*/\1/p' "$1/release" 2>/dev/null)
+    v=${v#1.}
+    echo "${v%%[.+_-]*}"
+}
+
+suitable() { # Java home -> success if Java 17+ with graphics support
+    local home=$1 major
+    [[ -x $home/bin/java ]] || return 1
+    major=$(java_major "$home")
+    [[ $major =~ ^[0-9]+$ ]] && (( major >= 17 )) || return 1
+    [[ -e $home/lib/libawt_xawt.so ]]
+}
+
+candidates=()
+[[ -n $JAVA_HOME ]] && candidates+=("$JAVA_HOME")
+if command -v java >/dev/null; then
+    default_java=$(readlink -f "$(command -v java)")
+    candidates+=("${default_java%/bin/java}")
 fi
+[[ -e /usr/lib/jvm/default ]] && candidates+=("$(readlink -f /usr/lib/jvm/default)")
+while IFS= read -r home; do
+    candidates+=("$home")
+done < <(for home in /usr/lib/jvm/*/; do
+             home=${home%/}
+             [[ -L $home ]] && continue
+             echo "$(java_major "$home") $home"
+         done | sort -rn | cut -d' ' -f2-)
+
+JAVA=
+for home in "${candidates[@]}"; do
+    if suitable "$home"; then
+        JAVA=$home/bin/java
+        break
+    fi
+done
+
+fail() {
+    echo "$1" >> "$log"
+    echo "WorldPainter: $1" >&2
+    if [[ -t 2 ]]; then
+        :
+    elif command -v kdialog >/dev/null; then
+        kdialog --title WorldPainter --error "$1"
+    elif command -v zenity >/dev/null; then
+        zenity --error --title WorldPainter --text "$1"
+    elif command -v notify-send >/dev/null; then
+        notify-send -a WorldPainter "WorldPainter could not start" "$1"
+    fi
+    exit 1
+}
+
+{
+    echo "=== $(date '+%F %T') starting WorldPainter $*"
+    echo "Java candidates: ${candidates[*]}"
+    echo "Using: ${JAVA:-none}"
+} > "$log"
+
+if [[ -z $JAVA ]]; then
+    fail "No suitable Java found. WorldPainter needs Java 17 or newer with graphics support (not a \"headless\" one).
+On Arch: sudo pacman -S jre-openjdk   On Fedora: sudo dnf install java-21-openjdk   On Debian/Ubuntu: sudo apt install openjdk-21-jre"
+fi
+
+started=$SECONDS
 # shellcheck disable=SC2086
-exec "$JAVA" $WORLDPAINTER_JAVA_OPTS -cp "/usr/share/worldpainter/lib/*" \
-    "${WORLDPAINTER_MAIN_CLASS:-org.pepsoft.worldpainter.Main}" "$@"
+"$JAVA" -XX:ErrorFile="$logs/java-crash-%p.log" $WORLDPAINTER_JAVA_OPTS \
+    -cp "/usr/share/worldpainter/lib/*" "${WORLDPAINTER_MAIN_CLASS:-org.pepsoft.worldpainter.Main}" "$@" \
+    > >(tee -a "$log") 2> >(tee -a "$log" >&2)
+status=$?
+if (( status != 0 && status != 130 && status != 143 )); then
+    detail=$(grep -E "Exception|Error|error" "$log" | grep -v "^Java candidates" | head -5)
+    if (( SECONDS - started < 60 )) || [[ -n $detail ]]; then
+        fail "WorldPainter stopped with an error (exit code $status).
+${detail:+$detail
+}Details: $log
+Please attach that file to a bug report at https://github.com/MCOperatingSystem/WorldPainter/issues"
+    fi
+fi
+exit $status
