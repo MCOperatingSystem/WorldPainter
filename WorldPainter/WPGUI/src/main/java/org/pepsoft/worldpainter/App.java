@@ -4425,8 +4425,12 @@ public final class App extends JFrame implements BrushControl,
         });
         menu.add(menuItem);
 
+        menuItem = new JMenuItem("Get brush and object packs...");
+        menuItem.addActionListener(e -> new PackInstallerDialog(App.this).setVisible(true));
+        menu.add(menuItem);
+
         if (BundledContent.getCreditsFile() != null) {
-            menuItem = new JMenuItem("Credits for bundled brushes and layers");
+            menuItem = new JMenuItem("Credits for bundled layers");
             menuItem.addActionListener(e -> DesktopUtils.open(BundledContent.getCreditsFile()));
             menu.add(menuItem);
         }
