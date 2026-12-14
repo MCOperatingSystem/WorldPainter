@@ -68,12 +68,40 @@ public final class BundledContent {
     }
 
     private static File getBundledDir() {
-        final String path = System.getProperty("org.pepsoft.worldpainter.bundledDir");
-        if (path == null) {
-            return null;
+        if (! bundledDirResolved) {
+            bundledDir = findBundledDir();
+            bundledDirResolved = true;
+            if (bundledDir != null) {
+                logger.info("Bundled brushes and layers: " + bundledDir);
+            } else {
+                logger.warn("No bundled brushes and layers found");
+            }
         }
-        final File dir = new File(path);
-        return dir.isDirectory() ? dir : null;
+        return bundledDir;
+    }
+
+    private static File findBundledDir() {
+        // 1. Set by the launcher
+        final String path = System.getProperty("org.pepsoft.worldpainter.bundledDir");
+        if ((path != null) && new File(path).isDirectory()) {
+            return new File(path);
+        }
+        // 2. Next to the jars (e.g. /usr/share/worldpainter/lib/*.jar -> /usr/share/worldpainter/bundled), in case
+        //    WorldPainter was started some other way than through the launcher
+        try {
+            File dir = new File(BundledContent.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParentFile();
+            for (int i = 0; (dir != null) && (i < 3); i++, dir = dir.getParentFile()) {
+                final File candidate = new File(dir, "bundled");
+                if (new File(candidate, "brushes").isDirectory()) {
+                    return candidate;
+                }
+            }
+        } catch (RuntimeException | java.net.URISyntaxException e) {
+            logger.debug("Could not determine location of WorldPainter jar", e);
+        }
+        // 3. The standard install location
+        final File standard = new File("/usr/share/worldpainter/bundled");
+        return standard.isDirectory() ? standard : null;
     }
 
     private static File subdir(String name) {
@@ -81,6 +109,10 @@ public final class BundledContent {
         final File subdir = (dir != null) ? new File(dir, name) : null;
         return ((subdir != null) && subdir.isDirectory()) ? subdir : null;
     }
+
+    private static File bundledDir;
+    private static boolean bundledDirResolved;
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(BundledContent.class);
 
     public static final class LayerPack {
         LayerPack(String name, List<File> layerFiles) {
