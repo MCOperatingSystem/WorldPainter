@@ -15,6 +15,16 @@ lib="$stage/usr/share/worldpainter/lib"
 mkdir -p "$lib"
 cp WPGUI/target/WPGUI-"$wp_version".jar "$lib/"
 (cd WPGUI && mvn -B -q dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory="$lib")
+# The class path order matters: WorldPainter's own jars replace some Dynmap classes (org.dynmap.ColorScheme and
+# others), so they must come before DynmapCore. Record Maven's order; the launcher uses it as is.
+(cd WPGUI && mvn -B -q dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile="$root/out/classpath.txt")
+{
+    echo "WPGUI-$wp_version.jar"
+    tr ':' '\n' < "$root/out/classpath.txt" | xargs -n1 basename
+} > "$stage/usr/share/worldpainter/classpath"
+while read -r jar; do
+    [[ -f $lib/$jar ]] || { echo "missing from lib: $jar" >&2; exit 1; }
+done < "$stage/usr/share/worldpainter/classpath"
 install -Dm755 "$root/packaging/worldpainter" "$stage/usr/bin/worldpainter"
 install -Dm755 "$root/packaging/wpscript" "$stage/usr/bin/wpscript"
 install -Dm644 "$root/packaging/worldpainter.desktop" "$stage/usr/share/applications/worldpainter.desktop"
