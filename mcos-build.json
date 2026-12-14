@@ -1,0 +1,8 @@
+{
+  "deps": {
+    "pacman": ["jdk21-openjdk", "maven"],
+    "rpm": ["java-devel", "maven", "rpm-build"],
+    "deb": ["default-jdk-headless", "maven", "dpkg-dev"]
+  },
+  "build": "packaging/mcos-build.sh"
+}
