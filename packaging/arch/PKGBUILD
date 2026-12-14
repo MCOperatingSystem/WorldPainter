@@ -7,7 +7,9 @@ pkgdesc="Minecraft world painter, maintained for Linux (MCOS build, fully open s
 arch=(any)
 url="https://github.com/MCOperatingSystem/WorldPainter"
 license=(GPL-3.0-or-later)
-depends=('java-runtime>=17' hicolor-icon-theme shared-mime-info desktop-file-utils)
+# java-runtime, not a specific JDK: any installed Java 17+ works. On a system with only the headless
+# runtime, pacman has to swap it for a full one (the MCOS Store answers yes to that).
+depends=('java-runtime>=17' libxi libxrender libxtst libxext fontconfig hicolor-icon-theme shared-mime-info desktop-file-utils)
 conflicts=(worldpainter-bin)
 
 package() {
