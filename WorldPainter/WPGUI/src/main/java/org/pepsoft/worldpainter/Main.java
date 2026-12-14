@@ -526,12 +526,8 @@ public class Main {
                 for (String message: StartupMessages.getMessages()) {
                     showInfo(app, message, "Startup Message");
                 }
-                if (StartupMessages.getErrors().isEmpty() && StartupMessages.getWarnings().isEmpty() && StartupMessages.getMessages().isEmpty()) {
-                    // Don't bother the user with this if we've already bothered them with errors and/or warnings
-                    if (! DonationDialog.maybeShowDonationDialog(app)) {
-                        MerchDialog.maybeShowMerchDialog(app);
-                    }
-                }
+                // MCOS build: no donation/merch popups at startup. Support for the original author is under
+                // Help > Support the original WorldPainter author
             });
         });
     }
