@@ -559,6 +559,22 @@ public class CustomLayerController implements PropertyChangeListener {
         }
         customLayerMenu.add(menuItem);
 
+        // MCOS build: tree, rock and other layers that ship with WorldPainter
+        final List<BundledContent.LayerPack> bundledPacks = BundledContent.getLayerPacks();
+        if (! bundledPacks.isEmpty()) {
+            final JMenu bundledMenu = new JMenu("Add a bundled layer (trees, rocks...)");
+            for (BundledContent.LayerPack pack: bundledPacks) {
+                final JMenu packMenu = new JMenu(pack.name);
+                for (File layerFile: pack.layerFiles) {
+                    final JMenuItem layerItem = new JMenuItem(BundledContent.getLayerName(layerFile));
+                    layerItem.addActionListener(e -> app.importLayerFiles(new File[] {layerFile}, paletteName, filter, false));
+                    packMenu.add(layerItem);
+                }
+                bundledMenu.add(packMenu);
+            }
+            customLayerMenu.add(bundledMenu);
+        }
+
         menuItem = new JMenuItem("Import custom layer(s) from file...");
         menuItem.addActionListener(e -> app.importLayers(paletteName, filter));
         customLayerMenu.add(menuItem);

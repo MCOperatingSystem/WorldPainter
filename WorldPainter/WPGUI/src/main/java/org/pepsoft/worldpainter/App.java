@@ -1981,6 +1981,19 @@ public final class App extends JFrame implements BrushControl,
                     config.setMessageDisplayed(BRUSH_FOLDER_TIP_KEY);
                 }
             }
+            // MCOS build: brush packs that ship with WorldPainter, one palette per folder
+            final File bundledBrushesDir = BundledContent.getBrushesDir();
+            if (bundledBrushesDir != null) {
+                final File[] packs = bundledBrushesDir.listFiles(File::isDirectory);
+                if (packs != null) {
+                    Arrays.sort(packs);
+                    for (File pack: packs) {
+                        if (! customBrushes.containsKey(pack.getName())) {
+                            loadCustomBrushes(pack.getName(), pack);
+                        }
+                    }
+                }
+            }
         } else {
             logger.info("[SAFE MODE] Not loading custom brushes");
         }
@@ -4412,6 +4425,12 @@ public final class App extends JFrame implements BrushControl,
         });
         menu.add(menuItem);
 
+        if (BundledContent.getCreditsFile() != null) {
+            menuItem = new JMenuItem("Credits for bundled brushes and layers");
+            menuItem.addActionListener(e -> DesktopUtils.open(BundledContent.getCreditsFile()));
+            menu.add(menuItem);
+        }
+
         menuItem = new JMenuItem("Troubleshooting");
         menuItem.setMnemonic('t');
         menuItem.addActionListener(e -> {
@@ -5790,52 +5809,68 @@ public final class App extends JFrame implements BrushControl,
             }
         });
         if (selectedFiles != null) {
-            boolean updateCustomTerrainButtons = false;
-            for (File selectedFile: selectedFiles) {
-                try {
-                    try (ObjectInputStream in = new ObjectInputStream(new GZIPInputStream(new BufferedInputStream(new FileInputStream(selectedFile))))) {
-                        final CustomLayer layer = (CustomLayer) in.readObject();
-                        for (Layer existingLayer: customLayerController.getCustomLayers()) {
-                            if (layer.equals(existingLayer)) {
-                                beepAndShowError(this, "That layer is already present in the dimension.\nThe layer has not been added.", "Layer Already Present");
-                                return;
-                            }
-                        }
-                        if ((filter != null) && (! filter.apply(layer))) {
-                            beepAndShowError(this, "That layer or layer type is not supported for the current dimension.\nThe layer has not been added.", "Inapplicable Layer Type");
+            importLayerFiles(selectedFiles, paletteName, filter, true);
+        }
+    }
+
+    /**
+     * Import custom layers from {@code .layer} files.
+     *
+     * @param rememberDirectory Whether to remember the files' directory for the next file chooser.
+     */
+    void importLayerFiles(File[] selectedFiles, String paletteName, Function<Layer, Boolean> filter, boolean rememberDirectory) {
+        if (dimension == null) {
+            DesktopUtils.beep();
+            return;
+        }
+        final Configuration config = Configuration.getInstance();
+        boolean updateCustomTerrainButtons = false;
+        for (File selectedFile: selectedFiles) {
+            try {
+                try (ObjectInputStream in = new ObjectInputStream(new GZIPInputStream(new BufferedInputStream(new FileInputStream(selectedFile))))) {
+                    final CustomLayer layer = (CustomLayer) in.readObject();
+                    for (Layer existingLayer: customLayerController.getCustomLayers()) {
+                        if (layer.equals(existingLayer)) {
+                            beepAndShowError(this, "That layer is already present in the dimension.\nThe layer has not been added.", "Layer Already Present");
                             return;
                         }
-                        if (! layer.isExportableToFile()) {
-                            beepAndShowError(this, "That layer is not importable.\nThe layer has not been added.", "Unimportable Layer");
-                            return;
-                        }
-                        if (paletteName != null) {
-                            layer.setPalette(paletteName);
-                        }
-                        updateCustomTerrainButtons = customLayerController.importCustomLayer(layer) || updateCustomTerrainButtons;
+                    }
+                    if ((filter != null) && (! filter.apply(layer))) {
+                        beepAndShowError(this, "That layer or layer type is not supported for the current dimension.\nThe layer has not been added.", "Inapplicable Layer Type");
+                        return;
+                    }
+                    if (! layer.isExportableToFile()) {
+                        beepAndShowError(this, "That layer is not importable.\nThe layer has not been added.", "Unimportable Layer");
+                        return;
+                    }
+                    if (paletteName != null) {
+                        layer.setPalette(paletteName);
+                    }
+                    updateCustomTerrainButtons = customLayerController.importCustomLayer(layer) || updateCustomTerrainButtons;
+                    if (rememberDirectory) {
                         config.setLayerDirectory(selectedFile.getParentFile());
                     }
-                } catch (FileNotFoundException e) {
-                    logger.error("File not found while loading file " + selectedFile, e);
-                    beepAndShowError(this, "The specified path does not exist or is not a file", "Nonexistent File");
-                    return;
-                } catch (IOException e) {
-                    logger.error("I/O error while loading file " + selectedFile, e);
-                    beepAndShowError(this, "I/O error occurred while reading the specified file,\nor is not a (valid) WorldPainter layer file", "I/O Error Or Invalid File");
-                    return;
-                } catch (ClassNotFoundException e) {
-                    logger.error("Class not found exception while loading file " + selectedFile, e);
-                    beepAndShowError(this, "The specified file is not a (valid) WorldPainter layer file", "Invalid File");
-                    return;
-                } catch (ClassCastException e) {
-                    logger.error("Class cast exception while loading file " + selectedFile, e);
-                    beepAndShowError(this, "The specified file is not a (valid) WorldPainter layer file", "Invalid File");
-                    return;
                 }
+            } catch (FileNotFoundException e) {
+                logger.error("File not found while loading file " + selectedFile, e);
+                beepAndShowError(this, "The specified path does not exist or is not a file", "Nonexistent File");
+                return;
+            } catch (IOException e) {
+                logger.error("I/O error while loading file " + selectedFile, e);
+                beepAndShowError(this, "I/O error occurred while reading the specified file,\nor is not a (valid) WorldPainter layer file", "I/O Error Or Invalid File");
+                return;
+            } catch (ClassNotFoundException e) {
+                logger.error("Class not found exception while loading file " + selectedFile, e);
+                beepAndShowError(this, "The specified file is not a (valid) WorldPainter layer file", "Invalid File");
+                return;
+            } catch (ClassCastException e) {
+                logger.error("Class cast exception while loading file " + selectedFile, e);
+                beepAndShowError(this, "The specified file is not a (valid) WorldPainter layer file", "Invalid File");
+                return;
             }
-            if (updateCustomTerrainButtons) {
-                updateCustomTerrainButtons();
-            }
+        }
+        if (updateCustomTerrainButtons) {
+            updateCustomTerrainButtons();
         }
     }
 
