@@ -4444,6 +4444,8 @@ public final class App extends JFrame implements BrushControl,
 
         menu.addSeparator();
 
+        // MCOS build: one quiet entry instead of startup popups, so the original author still gets credit
+        final JMenu supportMenu = new JMenu("Support the original WorldPainter author");
         menuItem = new JMenuItem("Donate");
         menuItem.setMnemonic('d');
         menuItem.addActionListener(e -> {
@@ -4453,7 +4455,7 @@ public final class App extends JFrame implements BrushControl,
                 throw new RuntimeException(ex);
             }
         });
-        menu.add(menuItem);
+        supportMenu.add(menuItem);
 
         menuItem = new JMenuItem("Merch store");
         menuItem.setMnemonic('m');
@@ -4464,7 +4466,8 @@ public final class App extends JFrame implements BrushControl,
                 throw new RuntimeException(ex);
             }
         });
-        menu.add(menuItem);
+        supportMenu.add(menuItem);
+        menu.add(supportMenu);
 
         if (! hideAbout) {
             menuItem = new JMenuItem(strings.getString("about"));
