@@ -1,16 +1,23 @@
 # Builds WorldPainter (MCOS build) and packages it as .deb (Debian, Ubuntu), .rpm (MC OS, Fedora) and Arch
-# .pkg.tar.zst. On a "v*" tag (like v2.27.1.mcos1) the three packages are published as a GitHub release, where the
-# MCOS Store finds them.
+# .pkg.tar.zst, where the MCOS Store finds them:
+# - every push to main publishes a new release v<packaging/VERSION>.mcos<N>, N going up by one each time;
+# - a release published by hand on GitHub, whatever its tag, gets the packages attached (version from a tag like
+#   v2.27.1.mcos3, otherwise the next mcos number), and so does any published release still without packages.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
+  release:
+    types: [published]
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -31,14 +38,55 @@ jobs:
           XML
       - name: Version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          if [[ $GITHUB_REF == refs/tags/v* ]]; then
-            version=${GITHUB_REF_NAME#v}
+          base=$(tr -d '[:space:]' < packaging/VERSION)
+          repo=$GITHUB_REPOSITORY
+          mode=
+          release_tag=
+          if [[ $GITHUB_EVENT_NAME == release || ( $GITHUB_EVENT_NAME == push && $GITHUB_REF == refs/heads/main ) ]]; then
+            # highest mcos build number of this base version so far, from tags and package names
+            last=0
+            tags=$(gh release list --repo "$repo" --limit 100 --json tagName --jq '.[].tagName')
+            for tag in $tags; do
+              names="$tag $(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | tr '\n' ' ')"
+              for n in $(grep -oE "${base//./[.]}[.]mcos[0-9]+" <<<"$names" | sed 's/.*mcos//'); do
+                (( n > last )) && last=$n
+              done
+            done
+            if [[ $GITHUB_EVENT_NAME == release ]]; then
+              release_tag=$EVENT_RELEASE_TAG
+              mode=upload
+            else
+              # a published release that has no packages yet (newest first), else a new one
+              for tag in $(gh release list --repo "$repo" --exclude-drafts --limit 100 --json tagName --jq '.[].tagName'); do
+                if ! gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | grep -q '\.deb$'; then
+                  release_tag=$tag
+                  mode=upload
+                  break
+                fi
+              done
+            fi
+            if [[ $release_tag =~ ^v[0-9]+(\.[0-9]+)+(\.mcos[0-9]+)?$ ]]; then
+              version=${release_tag#v}
+            else
+              version=$base.mcos$((last + 1))
+            fi
+            if [[ -z $release_tag ]]; then
+              release_tag=v$version
+              mode=create
+            fi
           else
-            base=$(sed -n 's|.*<version>\([0-9.]*\)-SNAPSHOT</version>.*|\1|p' WorldPainter/pom.xml | head -1)
             version=$base.dev$(date -u +%Y%m%d%H%M)
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "release_tag=$release_tag"
+            echo "mode=$mode"
+          } >> "$GITHUB_OUTPUT"
+          echo "Version $version${release_tag:+ ($mode release $release_tag)}"
       - name: Test the docking panels
         run: xvfb-run mvn -B -q -f WorldPainter/pom.xml -pl WPGUI -am test -Dtest=DefaultDockingManagerTest -Dsurefire.failIfNoSpecifiedTests=false
       - name: Build and stage
@@ -60,6 +108,8 @@ jobs:
           path: out/*.deb
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+      mode: ${{ steps.version.outputs.mode }}
 
   rpm:
     needs: build
@@ -112,7 +162,7 @@ jobs:
           path: out/*.pkg.tar.zst
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.build.outputs.mode != ''
     needs: [build, rpm, arch]
     runs-on: ubuntu-latest
     steps:
@@ -121,13 +171,17 @@ jobs:
           pattern: worldpainter-{deb,rpm,arch}
           path: out
           merge-multiple: true
-      - name: Release
+      - name: Publish the packages
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          MODE: ${{ needs.build.outputs.mode }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           ls -l out
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          if [[ $MODE == create ]]; then
+            gh release create "$RELEASE_TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                --title "WorldPainter $VERSION" --generate-notes
           else
-            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "WorldPainter $GITHUB_REF_NAME" --generate-notes
+            gh release upload "$RELEASE_TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
           fi

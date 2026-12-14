@@ -8,7 +8,7 @@ What is different from upstream:
 - **Linux packages.** Every release ships a `.deb`, a `.rpm` and an Arch `.pkg.tar.zst`, which install a `worldpainter` command, a `wpscript` command, a menu entry, the icon and a file type for `.world` files. MC OS installs it through the MCOS Store.
 - **Linux fixes.** For example, `worldpainter --safe` starts in safe mode instead of failing.
 
-Releases are tagged `v<upstream version>.mcos<n>`, for example `v2.27.1.mcos1`. Bugs in this build go to [this repository's issues](https://github.com/MCOperatingSystem/WorldPainter/issues), not upstream's.
+Every merge to `main` publishes a release by itself, tagged `v<upstream version>.mcos<n>` (for example `v2.27.1.mcos1`) with the upstream version taken from `packaging/VERSION`. A release published by hand on GitHub, whatever its tag, gets the packages attached too. Bugs in this build go to [this repository's issues](https://github.com/MCOperatingSystem/WorldPainter/issues), not upstream's.
 
 ### Building the packages
 
