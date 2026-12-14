@@ -87,7 +87,8 @@ fi
 
 started=$SECONDS
 # shellcheck disable=SC2086
-"$JAVA" -XX:ErrorFile="$logs/java-crash-%p.log" $WORLDPAINTER_JAVA_OPTS \
+"$JAVA" -XX:ErrorFile="$logs/java-crash-%p.log" -Dorg.pepsoft.worldpainter.bundledDir="$share/bundled" \
+    $WORLDPAINTER_JAVA_OPTS \
     -cp "$classpath" "${WORLDPAINTER_MAIN_CLASS:-org.pepsoft.worldpainter.Main}" "$@" \
     > >(tee -a "$log") 2> >(tee -a "$log" >&2)
 status=$?

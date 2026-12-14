@@ -49,8 +49,9 @@ public class DefaultDockingManager implements DockingManager {
         if (frame != null) {
             frame.side = -1;
             frame.index = -1;
-            if (frame.getParent() != null) {
-                frame.getParent().remove(frame);
+            final Container parent = frame.getParent();
+            if (parent != null) {
+                parent.remove(frame);
             }
             rebuild();
         }
@@ -67,9 +68,9 @@ public class DefaultDockingManager implements DockingManager {
         if (frame == null) {
             return;
         }
-        Container parent = frame.getParent();
-        if (parent instanceof JTabbedPane) {
-            ((JTabbedPane) parent).setSelectedComponent(frame);
+        final Component tab = tabOf(frame);
+        if (tab != null) {
+            ((JTabbedPane) tab.getParent()).setSelectedComponent(tab);
         }
         // Make sure the side the frame is on is not collapsed
         JSplitPane split = (frame.side == DOCK_SIDE_EAST) ? eastSplit : westSplit;
@@ -114,7 +115,7 @@ public class DefaultDockingManager implements DockingManager {
             props.setProperty("west.width", Integer.toString(westSplit.getDividerLocation()));
         }
         if (eastSplit != null) {
-            props.setProperty("east.width", Integer.toString(eastSplit.getWidth() - eastSplit.getDividerLocation()));
+            props.setProperty("east.width", Integer.toString(eastSplit.getWidth() - eastSplit.getDividerLocation() - eastSplit.getDividerSize()));
         }
         for (Map.Entry<Integer, List<JSplitPane>> entry: groupSplits.entrySet()) {
             List<JSplitPane> splits = entry.getValue();
@@ -124,7 +125,7 @@ public class DefaultDockingManager implements DockingManager {
         }
         for (DockableFrame frame: frames.values()) {
             props.setProperty("frame." + frame.getKey(), sideName(frame.side) + "," + frame.index);
-            if ((frame.getParent() instanceof JTabbedPane) && (((JTabbedPane) frame.getParent()).getSelectedComponent() == frame)) {
+            if (isSelectedTab(frame)) {
                 props.setProperty("selected." + sideName(frame.side) + "." + frame.index, frame.getKey());
             }
         }
@@ -189,6 +190,11 @@ public class DefaultDockingManager implements DockingManager {
         }
         westWidth = -1;
         eastWidth = -1;
+        // Start from scratch: new split panes and default group heights
+        groupSplits.clear();
+        previousGroupDividers.clear();
+        westSplit = null;
+        eastSplit = null;
         rebuild();
     }
 
@@ -209,54 +215,87 @@ public class DefaultDockingManager implements DockingManager {
 
     private void rebuild() {
         // Remember the current side widths so that adding or removing frames does not change them
-        if ((westSplit != null) && (westSplit.getDividerLocation() > 0)) {
+        if ((westSplit != null) && (westSplit.getWidth() > 0) && (westSplit.getDividerLocation() > 0)) {
             westWidth = westSplit.getDividerLocation();
         }
         if ((eastSplit != null) && (eastSplit.getWidth() > 0)) {
-            eastWidth = eastSplit.getWidth() - eastSplit.getDividerLocation();
+            eastWidth = eastSplit.getWidth() - eastSplit.getDividerLocation() - eastSplit.getDividerSize();
         }
         Map<Integer, String> selectedKeys = new HashMap<>();
         for (DockableFrame frame: frames.values()) {
-            if ((frame.getParent() instanceof JTabbedPane) && (((JTabbedPane) frame.getParent()).getSelectedComponent() == frame)) {
+            if (isSelectedTab(frame)) {
                 selectedKeys.put(groupId(frame.side, frame.index), frame.getKey());
             }
         }
 
-        mainContainer.removeAll();
+        // Keep the heights of the groups too
+        // (only from split panes that have been laid out; several rebuilds can happen before that)
+        for (Map.Entry<Integer, List<JSplitPane>> entry: groupSplits.entrySet()) {
+            final List<JSplitPane> splits = entry.getValue();
+            for (int i = 0; i < splits.size(); i++) {
+                final JSplitPane split = splits.get(i);
+                if ((split.getHeight() > 0) && (split.getDividerLocation() > 0)) {
+                    previousGroupDividers.put(sideName(entry.getKey()) + ".divider." + i, split.getDividerLocation());
+                }
+            }
+        }
         groupSplits.clear();
-        Component west = createSide(DOCK_SIDE_WEST, selectedKeys);
-        Component east = createSide(DOCK_SIDE_EAST, selectedKeys);
-        Component centre = workspace;
-        eastSplit = null;
-        westSplit = null;
-        if (east != null) {
-            eastSplit = createHorizontalSplit(centre, east, 1.0);
-            centre = eastSplit;
+        final Component west = createSide(DOCK_SIDE_WEST, selectedKeys);
+        final Component east = createSide(DOCK_SIDE_EAST, selectedKeys);
+        final boolean reused = (west != null) && (east != null) && (westSplit != null) && (eastSplit != null);
+        if (reused) {
+            // Same structure as before: keep the split panes, so the sides keep their exact widths
+            final int westLocation = westSplit.getDividerLocation(), eastLocation = eastSplit.getDividerLocation();
+            westSplit.setLeftComponent(west);
+            eastSplit.setRightComponent(east);
+            westSplit.setDividerLocation(westLocation);
+            eastSplit.setDividerLocation(eastLocation);
+        } else {
+            mainContainer.removeAll();
+            Component centre = workspace;
+            eastSplit = null;
+            westSplit = null;
+            if (east != null) {
+                eastSplit = createHorizontalSplit(centre, east, 1.0);
+                centre = eastSplit;
+            }
+            if (west != null) {
+                westSplit = createHorizontalSplit(west, centre, 0.0);
+                centre = westSplit;
+            }
+            mainContainer.add(centre, BorderLayout.CENTER);
         }
-        if (west != null) {
-            westSplit = createHorizontalSplit(west, centre, 0.0);
-            centre = westSplit;
-        }
-        mainContainer.add(centre, BorderLayout.CENTER);
         mainContainer.revalidate();
         mainContainer.repaint();
 
         // Divider locations can only be set reliably once the components have been laid out
         final Properties props = layoutProperties;
-        SwingUtilities.invokeLater(() -> applyDividerLocations(props));
+        final boolean sides = (props != null) || ! reused;
+        SwingUtilities.invokeLater(() -> applyDividerLocations(props, sides));
     }
 
-    private void applyDividerLocations(Properties props) {
-        if (westSplit != null) {
+    private void applyDividerLocations(Properties props, boolean sides) {
+        if (sides && (westSplit != null)) {
             int width = intProperty(props, "west.width", (westWidth > 0) ? westWidth : sideWidth(DOCK_SIDE_WEST));
             westSplit.setDividerLocation(width);
         }
-        if (eastSplit != null) {
+        if (sides && (eastSplit != null)) {
             int width = intProperty(props, "east.width", (eastWidth > 0) ? eastWidth : sideWidth(DOCK_SIDE_EAST));
-            if (eastSplit.getWidth() > 0) {
-                eastSplit.setDividerLocation(eastSplit.getWidth() - width - eastSplit.getDividerSize());
+            eastWidth = width;
+            final JSplitPane split = eastSplit;
+            if (split.getWidth() > 0) {
+                split.setDividerLocation(split.getWidth() - width - split.getDividerSize());
             } else {
-                eastWidth = width;
+                // Not laid out yet; place the divider as soon as it has its size
+                split.addComponentListener(new java.awt.event.ComponentAdapter() {
+                    @Override
+                    public void componentResized(java.awt.event.ComponentEvent e) {
+                        if (split.getWidth() > 0) {
+                            split.removeComponentListener(this);
+                            split.setDividerLocation(split.getWidth() - width - split.getDividerSize());
+                        }
+                    }
+                });
             }
         }
         for (Map.Entry<Integer, List<JSplitPane>> entry: groupSplits.entrySet()) {
@@ -264,8 +303,11 @@ public class DefaultDockingManager implements DockingManager {
             for (int i = 0; i < splits.size(); i++) {
                 JSplitPane split = splits.get(i);
                 // Give each group at least some room, since panels such as Tool Settings are empty until a tool is chosen
-                int defaultLocation = Math.max(split.getTopComponent().getPreferredSize().height, MIN_GROUP_HEIGHT);
-                split.setDividerLocation(intProperty(props, sideName(entry.getKey()) + ".divider." + i, defaultLocation));
+                final String key = sideName(entry.getKey()) + ".divider." + i;
+                int defaultLocation = previousGroupDividers.containsKey(key)
+                        ? previousGroupDividers.get(key)
+                        : Math.max(split.getTopComponent().getPreferredSize().height, MIN_GROUP_HEIGHT);
+                split.setDividerLocation(intProperty(props, key, defaultLocation));
             }
         }
         if (props != null) {
@@ -315,20 +357,48 @@ public class DefaultDockingManager implements DockingManager {
             Color lineColour = UIManager.getColor("Separator.foreground");
             header.setBorder(new CompoundBorder(new MatteBorder(0, 0, 1, 0, (lineColour != null) ? lineColour : Color.GRAY), new EmptyBorder(2, 4, 2, 4)));
             panel.add(header, BorderLayout.NORTH);
-            panel.add(frame, BorderLayout.CENTER);
+            panel.add(wrap(frame), BorderLayout.CENTER);
             panel.setMinimumSize(new Dimension(0, header.getPreferredSize().height));
             return panel;
         } else {
             JTabbedPane tabbedPane = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.WRAP_TAB_LAYOUT);
             for (DockableFrame frame: frames) {
-                tabbedPane.addTab(frame.getTabTitle(), frame.getFrameIcon(), frame, frame.getToolTipText());
+                final JScrollPane tab = wrap(frame);
+                tabbedPane.addTab(frame.getTabTitle(), frame.getFrameIcon(), tab, frame.getToolTipText());
                 if (frame.getKey().equals(selectedKey)) {
-                    tabbedPane.setSelectedComponent(frame);
+                    tabbedPane.setSelectedComponent(tab);
                 }
             }
             tabbedPane.setMinimumSize(new Dimension(0, 0));
             return tabbedPane;
         }
+    }
+
+    private static JScrollPane wrap(DockableFrame frame) {
+        final JScrollPane scrollPane = new JScrollPane(frame, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.setBorder(null);
+        scrollPane.setMinimumSize(new Dimension(0, 0));
+        return scrollPane;
+    }
+
+    /**
+     * The tab of a tabbed pane that holds the frame, or {@code null} if the frame is not in a tabbed pane.
+     */
+    private static Component tabOf(DockableFrame frame) {
+        Component component = frame;
+        while (component != null) {
+            final Container parent = component.getParent();
+            if (parent instanceof JTabbedPane) {
+                return component;
+            }
+            component = parent;
+        }
+        return null;
+    }
+
+    private static boolean isSelectedTab(DockableFrame frame) {
+        final Component tab = tabOf(frame);
+        return (tab != null) && (((JTabbedPane) tab.getParent()).getSelectedComponent() == tab);
     }
 
     private JSplitPane createHorizontalSplit(Component left, Component right, double resizeWeight) {
@@ -388,6 +458,7 @@ public class DefaultDockingManager implements DockingManager {
     private final Map<String, DockableFrame> frames = new LinkedHashMap<>();
     private final Map<String, Placement> savedPlacements = new HashMap<>();
     private final Map<Integer, List<JSplitPane>> groupSplits = new HashMap<>();
+    private final Map<String, Integer> previousGroupDividers = new HashMap<>();
     private JSplitPane westSplit, eastSplit;
     private int westWidth = -1, eastWidth = -1;
     private Properties layoutProperties;

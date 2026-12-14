@@ -25,6 +25,8 @@ cp WPGUI/target/WPGUI-"$wp_version".jar "$lib/"
 while read -r jar; do
     [[ -f $lib/$jar ]] || { echo "missing from lib: $jar" >&2; exit 1; }
 done < "$stage/usr/share/worldpainter/classpath"
+# Community brush packs and tree/rock layers that ship with this build (credits in bundled/CREDITS.md)
+cp -r "$root/bundled" "$stage/usr/share/worldpainter/bundled"
 install -Dm755 "$root/packaging/worldpainter" "$stage/usr/bin/worldpainter"
 install -Dm755 "$root/packaging/wpscript" "$stage/usr/bin/wpscript"
 install -Dm644 "$root/packaging/worldpainter.desktop" "$stage/usr/share/applications/worldpainter.desktop"
