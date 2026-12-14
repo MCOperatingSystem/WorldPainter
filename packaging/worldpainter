@@ -77,10 +77,18 @@ if [[ -z $JAVA ]]; then
 On Arch: sudo pacman -S jre-openjdk   On Fedora: sudo dnf install java-21-openjdk   On Debian/Ubuntu: sudo apt install openjdk-21-jre"
 fi
 
+# Class path in the order WorldPainter was built with (its own jars before DynmapCore, whose classes it replaces)
+share=${WORLDPAINTER_SHARE:-/usr/share/worldpainter}
+if [[ -f $share/classpath ]]; then
+    classpath=$(sed "s|^|$share/lib/|" "$share/classpath" | paste -sd:)
+else
+    classpath="$share/lib/*"
+fi
+
 started=$SECONDS
 # shellcheck disable=SC2086
 "$JAVA" -XX:ErrorFile="$logs/java-crash-%p.log" $WORLDPAINTER_JAVA_OPTS \
-    -cp "/usr/share/worldpainter/lib/*" "${WORLDPAINTER_MAIN_CLASS:-org.pepsoft.worldpainter.Main}" "$@" \
+    -cp "$classpath" "${WORLDPAINTER_MAIN_CLASS:-org.pepsoft.worldpainter.Main}" "$@" \
     > >(tee -a "$log") 2> >(tee -a "$log" >&2)
 status=$?
 if (( status != 0 && status != 130 && status != 143 )); then
