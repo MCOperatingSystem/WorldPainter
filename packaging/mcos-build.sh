@@ -17,6 +17,18 @@ for v in 21 17; do
         [[ -x $d/bin/javac ]] && { jdk=$d; break 2; }
     done
 done
+# none: Eclipse Temurin 21, downloaded once into the user's cache (Fedora 45 only has JDK 25, too new
+# for the Lombok WorldPainter uses)
+if [[ -z $jdk ]]; then
+    jdk=${XDG_CACHE_HOME:-$HOME/.cache}/mcos-build/temurin-21
+    if [[ ! -x $jdk/bin/javac ]]; then
+        arch=$(uname -m); [[ $arch == x86_64 ]] && arch=x64
+        echo "No JDK 21 or 17 here: downloading Eclipse Temurin 21"
+        rm -rf "$jdk" && mkdir -p "$jdk"
+        curl -fL --retry 3 "https://api.adoptium.net/v3/binary/latest/21/ga/linux/$arch/jdk/hotspot/normal/eclipse" |
+            tar -xz -C "$jdk" --strip-components=1 || jdk=
+    fi
+fi
 if [[ -z $jdk ]]; then
     for d in $(ls -d /usr/lib/jvm/*/ 2>/dev/null | sort -rV); do
         d=${d%/}

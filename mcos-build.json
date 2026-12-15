@@ -5,9 +5,11 @@
       "maven"
     ],
     "rpm": [
-      "java-21-openjdk-devel",
       "maven",
-      "rpm-build"
+      "rpm-build",
+      "curl",
+      "tar",
+      "gzip"
     ],
     "deb": [
       "openjdk-21-jdk-headless",
