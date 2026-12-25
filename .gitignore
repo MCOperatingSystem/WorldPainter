@@ -6,3 +6,5 @@ target
 *.code-workspace
 exports
 /out/
+/dist/
+/build-win/
