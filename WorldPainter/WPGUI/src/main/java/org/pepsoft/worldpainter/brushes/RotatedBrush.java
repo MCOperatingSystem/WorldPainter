@@ -5,11 +5,6 @@
  */
 package org.pepsoft.worldpainter.brushes;
 
-import java.awt.*;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Rectangle2D;
-import java.awt.image.*;
-
 /**
  * A brush which can rotate another brush an arbitrary angle around its center. Radius and level are propagated to the
  * encapsulated brush.
@@ -84,22 +79,22 @@ public final class RotatedBrush extends AbstractBrush {
     @Override
     public float getStrength(int dx, int dy) {
         final int x = dx + effectiveRadius, y = dy + effectiveRadius;
-        if ((x < 0) || (x >= effectiveWidth) || (y < 0) || (y >= effectiveHeight)) {
+        if ((x < 0) || (x >= diameter) || (y < 0) || (y >= diameter)) {
             return 0.0f;
         } else if (level == 1.0f) {
-            return fullStrengthCache.getSample(x, y, 0) / 255f;
+            return fullStrengthCache[x + y * diameter];
         } else {
-            return fullStrengthCache.getSample(x, y, 0) / 255f * level;
+            return fullStrengthCache[x + y * diameter] * level;
         }
     }
 
     @Override
     public float getFullStrength(int dx, int dy) {
         final int x = dx + effectiveRadius, y = dy + effectiveRadius;
-        if ((x < 0) || (x >= effectiveWidth) || (y < 0) || (y >= effectiveHeight)) {
+        if ((x < 0) || (x >= diameter) || (y < 0) || (y >= diameter)) {
             return 0.0f;
         } else {
-            return fullStrengthCache.getSample(x, y, 0) / 255f;
+            return fullStrengthCache[x + y * diameter];
         }
     }
 
@@ -110,32 +105,44 @@ public final class RotatedBrush extends AbstractBrush {
         return clone;
     }
     
+    /**
+     * Rotate the brush mask around its centre. This is done by hand rather than with {@code AffineTransformOp}, because
+     * the size and origin of the rasters it creates differ between Java versions (since Java 27 the origin can be
+     * -1,-1, which put the edge of the brush outside the raster).
+     */
     private void cacheAllStrengths() {
         final int d = radius * 2 + 1;
-        
-        // Create image from original brush
-        final byte[] rasterData = new byte[d * d];
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dy = -radius; dy <= radius; dy++) {
-                rasterData[dx + radius + (dy + radius) * d] = (byte) (brush.getFullStrength(dx, dy) * 255);
+        final float[] mask = new float[d * d];
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                mask[dx + radius + (dy + radius) * d] = brush.getFullStrength(dx, dy);
             }
         }
-        final DataBuffer imageDataBuffer = new DataBufferByte(rasterData, d * d);
-        final Raster raster = Raster.createRaster(new SinglePixelPackedSampleModel(DataBuffer.TYPE_BYTE, d, d, new int[] {255}), imageDataBuffer, new Point(0, 0));
-        
-        // Rotate image
-        final double a = degrees / 180d * Math.PI;
-        AffineTransformOp transformOp = new AffineTransformOp(AffineTransform.getRotateInstance(a), AffineTransformOp.TYPE_BICUBIC);
-        Rectangle2D transformedBounds = transformOp.getBounds2D(raster);
-        AffineTransform transform = AffineTransform.getTranslateInstance(-transformedBounds.getX(), -transformedBounds.getY());
-        transform.rotate(a);
-        transformOp = new AffineTransformOp(transform, AffineTransformOp.TYPE_BICUBIC);
-        fullStrengthCache = transformOp.filter(raster, null);
 
-        // Calculate effective dimensions
-        effectiveWidth = fullStrengthCache.getWidth();
-        effectiveHeight = fullStrengthCache.getHeight();
-        effectiveRadius = effectiveWidth / 2;
+        final double a = Math.toRadians(degrees), sin = Math.sin(a), cos = Math.cos(a);
+        effectiveRadius = (int) Math.ceil((d * (Math.abs(cos) + Math.abs(sin)) - 1) / 2 - EPSILON);
+        diameter = effectiveRadius * 2 + 1;
+        fullStrengthCache = new float[diameter * diameter];
+        final double edge = radius + 0.5 + EPSILON; // The outside edge of the outermost blocks of the original brush
+        for (int dy = -effectiveRadius; dy <= effectiveRadius; dy++) {
+            for (int dx = -effectiveRadius; dx <= effectiveRadius; dx++) {
+                // Rotate back to find the corresponding location on the original brush
+                final double x = dx * cos + dy * sin, y = dy * cos - dx * sin;
+                if ((Math.abs(x) <= edge) && (Math.abs(y) <= edge)) {
+                    fullStrengthCache[dx + effectiveRadius + (dy + effectiveRadius) * diameter] = interpolate(mask, d, x + radius, y + radius);
+                }
+            }
+        }
+    }
+
+    private static float interpolate(float[] mask, int d, double x, double y) {
+        x = Math.max(0, Math.min(d - 1, x));
+        y = Math.max(0, Math.min(d - 1, y));
+        final int x1 = (int) x, y1 = (int) y, x2 = Math.min(x1 + 1, d - 1), y2 = Math.min(y1 + 1, d - 1);
+        final float fx = (float) (x - x1), fy = (float) (y - y1);
+        final float top = mask[x1 + y1 * d] + (mask[x2 + y1 * d] - mask[x1 + y1 * d]) * fx;
+        final float bottom = mask[x1 + y2 * d] + (mask[x2 + y2 * d] - mask[x1 + y2 * d]) * fx;
+        return top + (bottom - top) * fy;
     }
 
     /**
@@ -168,7 +175,9 @@ public final class RotatedBrush extends AbstractBrush {
     }
     
     private Brush brush;
-    private int radius, effectiveRadius, degrees, effectiveWidth, effectiveHeight;
+    private int radius, effectiveRadius, degrees, diameter;
     private float level;
-    private Raster fullStrengthCache;
+    private float[] fullStrengthCache;
+
+    private static final double EPSILON = 1e-6;
 }
