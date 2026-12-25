@@ -12,7 +12,9 @@ $said
 if ($said -notmatch "scripts work 2") { throw "wpscript doesn't work" }
 $p = Start-Process "$app\WorldPainter.exe" -PassThru
 $title = ""
-for ($i = 0; $i -lt 60 -and -not $title; $i++) { Start-Sleep 1; $p.Refresh(); $title = $p.MainWindowTitle }
+# its launcher starts a second WorldPainter.exe, which has the window
+function Title { (Get-Process WorldPainter -ErrorAction SilentlyContinue).MainWindowTitle | Where-Object { $_ } | Select-Object -First 1 }
+for ($i = 0; $i -lt 60 -and -not $title; $i++) { Start-Sleep 1; $title = Title }
 Start-Sleep 25
 $p.Refresh()
 # a look at it, in the log of pull requests (base64 of a .jpg)
@@ -25,8 +27,9 @@ if ($env:GITHUB_EVENT_NAME -eq "pull_request") {
   "PICTURE " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:RUNNER_TEMP\look.jpg"))
 }
 if ($p.HasExited) { throw "the app closed by itself: $($p.ExitCode)" }
-Write-Host "Window: $($p.MainWindowTitle)"
-if ($p.MainWindowTitle -notlike "*WorldPainter*") { throw "the app's window didn't open" }
+$title = Title
+Write-Host "Window: $title"
+if ($title -notlike "*WorldPainter*") { throw "the app's window didn't open" }
 taskkill /F /T /PID $p.Id
 Start-Sleep 2
 $p = Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -PassThru -Wait
