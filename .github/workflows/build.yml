@@ -1,5 +1,5 @@
 # Builds WorldPainter (MCOS build) and packages it as .deb (Debian, Ubuntu), .rpm (MC OS, Fedora) and Arch
-# .pkg.tar.zst, where the MCOS Store finds them:
+# .pkg.tar.zst, where the MCOS Store finds them, and as a Windows installer:
 # - every push to main publishes a new release v<packaging/VERSION>.mcos<N>, N going up by one each time;
 # - a release published by hand on GitHub, whatever its tag, gets the packages attached (version from a tag like
 #   v2.27.1.mcos3, otherwise the next mcos number), and so does any published release still without packages.
@@ -161,14 +161,38 @@ jobs:
           name: worldpainter-arch
           path: out/*.pkg.tar.zst
 
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@v4
+        with:
+          name: worldpainter-stage
+          path: out/stage
+      - name: Build the installer
+        shell: pwsh
+        run: packaging/windows/build.ps1 -Version ${{ needs.build.outputs.version }}
+      - name: Install it, open it, remove it
+        shell: pwsh
+        run: packaging/windows/try.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-windows
+          path: out/*.exe
+
   release:
     if: needs.build.outputs.mode != ''
-    needs: [build, rpm, arch]
+    needs: [build, rpm, arch, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: worldpainter-{deb,rpm,arch}
+          pattern: worldpainter-{deb,rpm,arch,windows}
           path: out
           merge-multiple: true
       - name: Publish the packages
