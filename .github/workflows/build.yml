@@ -1,5 +1,5 @@
 # Builds WorldPainter (MCOS build) and packages it as .deb (Debian, Ubuntu), .rpm (MC OS, Fedora) and Arch
-# .pkg.tar.zst, where the MCOS Store finds them, and as a Windows installer:
+# .pkg.tar.zst, where the MCOS Store finds them, as a Windows installer and as an app for Android (phone/):
 # - every push to main publishes a new release v<packaging/VERSION>.mcos<N>, N going up by one each time;
 # - a release published by hand on GitHub, whatever its tag, gets the packages attached (version from a tag like
 #   v2.27.1.mcos3, otherwise the next mcos number), and so does any published release still without packages.
@@ -185,14 +185,72 @@ jobs:
           name: worldpainter-windows
           path: out/*.exe
 
+  android:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Build the engine
+        run: |
+          cat > ~/.m2/toolchains.xml <<XML
+          <toolchains><toolchain><type>jdk</type><provides><version>17</version></provides>
+          <configuration><jdkHome>$JAVA_HOME</jdkHome></configuration></toolchain></toolchains>
+          XML
+          phone/build.sh
+      - name: Version
+        id: phone
+        run: |
+          # Android and MCOS Updater count in three numbers: 2.27.1.mcos26 is 2.27.126 on phones
+          if [[ "${{ needs.build.outputs.version }}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.mcos([0-9]+)$ ]]; then
+            version=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] * 100 + BASH_REMATCH[4]))
+          fi
+          echo "version=${version:-0.0.1}" >> "$GITHUB_OUTPUT"
+      - uses: Kinggregv2/MCOS-store/phone-kit@claude/project-thread-kqotvg
+        with:
+          version: ${{ steps.phone.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-android
+          path: out/*.apk
+
+  android-test:
+    name: Phone app on Android ${{ matrix.api }}
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: worldpainter-android
+          path: out
+      - uses: Kinggregv2/MCOS-store/phone-kit/test@claude/project-thread-kqotvg
+        with:
+          api: ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: phone-screens-${{ matrix.api }}
+          path: screens
+          if-no-files-found: ignore
+
   release:
     if: needs.build.outputs.mode != ''
-    needs: [build, rpm, arch, windows]
+    needs: [build, rpm, arch, windows, android, android-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: worldpainter-{deb,rpm,arch,windows}
+          pattern: worldpainter-{deb,rpm,arch,windows,android}
           path: out
           merge-multiple: true
       - name: Publish the packages

@@ -1,0 +1,7 @@
+{
+  "id": "org.mcos.worldpainter",
+  "name": "WorldPainter",
+  "apk": "worldpainter",
+  "programs": ["java"],
+  "data": {"build/jars": "jars"}
+}
