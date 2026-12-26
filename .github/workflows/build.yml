@@ -210,7 +210,7 @@ jobs:
             version=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] * 100 + BASH_REMATCH[4]))
           fi
           echo "version=${version:-0.0.1}" >> "$GITHUB_OUTPUT"
-      - uses: Kinggregv2/MCOS-store/phone-kit@claude/project-thread-kqotvg
+      - uses: Kinggregv2/MCOS-store/phone-kit@main
         with:
           version: ${{ steps.phone.outputs.version }}
       - uses: actions/upload-artifact@v4
@@ -233,7 +233,7 @@ jobs:
         with:
           name: worldpainter-android
           path: out
-      - uses: Kinggregv2/MCOS-store/phone-kit/test@claude/project-thread-kqotvg
+      - uses: Kinggregv2/MCOS-store/phone-kit/test@main
         with:
           api: ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
