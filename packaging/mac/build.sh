@@ -24,7 +24,7 @@ printf '%s\n' "main-jar=${jars[0]}" main-class=org.pepsoft.worldpainter.tools.Sc
   --app-version "$(grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' <<<"$version")" --vendor "MC OS" \
   --mac-package-identifier io.github.mcoperatingsystem.worldpainter \
   --input "$share/lib" --main-jar "${jars[0]}" --main-class org.pepsoft.worldpainter.Main \
-  --java-options "$bundled" --icon build-mac/worldpainter.icns \
+  --java-options "$bundled" --java-options "-Dapple.awt.application.name=WorldPainter" --icon build-mac/worldpainter.icns \
   --add-modules ALL-MODULE-PATH --jlink-options "--strip-debug --no-header-files --no-man-pages" \
   --add-launcher wpscript=build-mac/wpscript.properties
 

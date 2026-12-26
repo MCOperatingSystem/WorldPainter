@@ -217,7 +217,7 @@ jobs:
           path: out/stage
       - name: Build the app
         run: packaging/mac/build.sh ${{ needs.build.outputs.version }}
-      - uses: Kinggregv2/MCOS-store/mac-kit@claude/project-thread-heu1pu
+      - uses: Kinggregv2/MCOS-store/mac-kit@main
         with:
           name: WorldPainter
           slug: worldpainter
