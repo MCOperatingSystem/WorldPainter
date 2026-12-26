@@ -59,6 +59,7 @@ public final class Painter extends AbstractTool {
     private int undos, redos;
     private final Set<Point> touched = new LinkedHashSet<>();
     private Point last;
+    private static volatile long busy;
     private float flat;
     private final CustomBiomeManager biomes = new CustomBiomeManager();
 
@@ -79,9 +80,26 @@ public final class Painter extends AbstractTool {
         initialisePlatform();
         Painter painter = new Painter();
         say(Collections.singletonMap("ok", "ready"));
+        Thread watch = new Thread(() -> {
+            // an order that takes very long: where it is goes to the log (java.log in the app's files), once
+            for (long told = 0; ; ) {
+                try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                long since = busy;
+                if (since == 0 || since == told || System.nanoTime() - since < 25_000_000_000L) continue;
+                told = since;
+                Thread.getAllStackTraces().forEach((thread, trace) -> {
+                    System.err.println(thread);
+                    for (StackTraceElement at : trace) System.err.println("    at " + at);
+                });
+            }
+        });
+        watch.setDaemon(true);
+        watch.start();
         while (true) {
+            busy = 0;
             JsonNode order = JSON.readTree(orders.take());
             stop = false;
+            busy = System.nanoTime();
             try {
                 Object answer = Painter.class.getDeclaredMethod(order.get("do").asText(), JsonNode.class).invoke(painter, order);
                 if (answer instanceof byte[]) {
