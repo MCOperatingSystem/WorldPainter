@@ -8,3 +8,4 @@ exports
 /out/
 /dist/
 /build-win/
+/build-mac/

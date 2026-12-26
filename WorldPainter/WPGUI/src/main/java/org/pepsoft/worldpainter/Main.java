@@ -61,6 +61,29 @@ public class Main {
     /**
      * @param args the command line arguments
      */
+    /**
+     * The Mac version of this fork is only built, never tried on a real Mac: say so once, before anything else is
+     * shown.
+     */
+    private static void sayNotTestedOnMac(File configDir) {
+        final File seen = new File(configDir, "not-tested-on-mac-seen");
+        if (seen.exists()) {
+            return;
+        }
+        final String text = "The Mac version of WorldPainter is not tested.\n\nNobody has tried it on a real Mac, so parts "
+                + "of it may not work. Keep a copy of your worlds and maps before you use it here.";
+        try {
+            new ProcessBuilder("osascript", "-e", "on run a", "-e", "display dialog (item 1 of a) with title "
+                    + "\"WorldPainter\" buttons {\"OK\"} default button 1 with icon caution", "-e", "end run", text)
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor();
+            Files.createFile(seen.toPath());
+        } catch (IOException e) {
+            logger.error("Could not show the note about the Mac version", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         // Force language to English for now. TODO: remove this once the first translations are implemented
         Locale.setDefault(Locale.US);
@@ -112,6 +135,9 @@ public class Main {
         File configDir = Configuration.getConfigDir();
         if (! configDir.isDirectory()) {
             configDir.mkdirs();
+        }
+        if (SystemUtils.isMac()) {
+            sayNotTestedOnMac(configDir);
         }
         Path lockFilePath = new File(configDir, "wpsession.lock").toPath();
         try {

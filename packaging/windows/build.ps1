@@ -1,7 +1,9 @@
-﻿# Builds out\worldpainter-VERSION-windows-setup.exe from out\stage (packaging/stage.sh): jpackage makes the
+﻿# Builds out\worldpainter-VERSION-windows-setup.exe from out\stage (packaging/stage.sh), or
+# out\worldpainter-VERSION-windows-arm64-setup.exe on a PC with an ARM processor: jpackage makes the
 # program with its own Java inside, Inno Setup its installer. Needs a JDK 17 or newer in JAVA_HOME.
 param([Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = "Stop"
+$arm = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq "Arm64"
 Set-Location (Resolve-Path "$PSScriptRoot\..\..")
 $share = "out\stage\usr\share\worldpainter"
 $jars = @(Get-Content "$share\classpath" | Where-Object { $_ })
@@ -38,6 +40,7 @@ Copy-Item LICENSE dist\WorldPainter\LICENSE.txt
 
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-& $iscc /Q "/DAppVersion=$Version" packaging\windows\app.iss
+$for = if ($arm) { "/DArm64" } else { "/DX64" }
+& $iscc /Q "/DAppVersion=$Version" $for packaging\windows\app.iss
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 Get-ChildItem out\*.exe

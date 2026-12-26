@@ -4,6 +4,14 @@
   #define AppVersion "0.0.0"
 #endif
 
+#ifdef Arm64
+  #define Arch "arm64"
+  #define Suffix "-windows-arm64-setup"
+#else
+  #define Arch "x64compatible"
+  #define Suffix "-windows-setup"
+#endif
+
 [Setup]
 AppId={{66B87169-4014-57E4-8A82-51C0F4BC7C80}
 AppName=WorldPainter
@@ -14,11 +22,11 @@ DefaultDirName={autopf}\WorldPainter
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 OutputDir=..\..\out
-OutputBaseFilename=worldpainter-{#AppVersion}-windows-setup
+OutputBaseFilename=worldpainter-{#AppVersion}{#Suffix}
 Compression=lzma2/max
 SolidCompression=yes
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Arch}
+ArchitecturesInstallIn64BitMode={#Arch}
 PrivilegesRequired=lowest
 WizardStyle=modern
 UninstallDisplayName=WorldPainter

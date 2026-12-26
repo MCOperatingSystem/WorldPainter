@@ -6,7 +6,8 @@ What is different from upstream:
 
 - **Fully open source.** Upstream needs the commercial JIDE Docking Framework, so nobody but the author can build or ship it. Here the docks are provided by a small plain-Swing docking manager (`org.pepsoft.worldpainter.docking`) and the remaining JIDE controls come from the open source `jide-oss`, so anyone can build it from Maven Central plus WorldPainter's public Maven repo.
 - **Linux packages.** Every release ships a `.deb`, a `.rpm` and an Arch `.pkg.tar.zst`, which install a `worldpainter` command, a `wpscript` command, a menu entry, the icon and a file type for `.world` files. MC OS installs it through the MCOS Store.
-- **Windows installer.** Every release also has `worldpainter-…-windows-setup.exe`, with its own Java inside.
+- **Windows installer.** Every release also has `worldpainter-…-windows-setup.exe`, with its own Java inside (`windows-arm64-setup.exe` for PCs with an ARM processor, like a Snapdragon laptop).
+- **Mac version, not tested.** `worldpainter-…-mac-apple-silicon-untested.dmg`, or `mac-intel` for an Intel Mac, with its own Java inside. Nobody has tried it on a real Mac, so parts of it may not work. The first time, allow it in System Settings > Privacy & Security.
 - **Android app.** `worldpainter-*.apk` (Android 10 and later) makes, shapes and exports maps with screens made for phones, on the same engine. It lives in `phone/`; updates come through the MCOS Updater.
 - **Linux fixes.** For example, `worldpainter --safe` starts in safe mode instead of failing.
 

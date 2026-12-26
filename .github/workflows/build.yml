@@ -163,7 +163,13 @@ jobs:
 
   windows:
     needs: build
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, runner: windows-latest}
+          - {arch: arm64, runner: windows-11-arm}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -182,8 +188,46 @@ jobs:
         run: packaging/windows/try.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: worldpainter-windows
+          name: worldpainter-windows-${{ matrix.arch }}
           path: out/*.exe
+
+  # The Mac version. Nobody tests it on a real Mac, and its file name, first start and the release say so.
+  mac:
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {chip: apple-silicon, runner: macos-15}
+          - {chip: intel, runner: macos-15-intel}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          name: worldpainter-stage
+          path: out/stage
+      - name: Build the app
+        run: packaging/mac/build.sh ${{ needs.build.outputs.version }}
+      - uses: Kinggregv2/MCOS-store/mac-kit@claude/project-thread-heu1pu
+        with:
+          name: WorldPainter
+          slug: worldpainter
+          version: ${{ needs.build.outputs.version }}
+          pip: pillow
+          made: "yes"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldpainter-mac-${{ matrix.chip }}
+          path: out/*.dmg
 
   android:
     needs: build
@@ -245,17 +289,18 @@ jobs:
 
   release:
     if: needs.build.outputs.mode != ''
-    needs: [build, rpm, arch, windows, android, android-test]
+    needs: [build, rpm, arch, windows, mac, android, android-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: worldpainter-{deb,rpm,arch,windows,android}
+          pattern: worldpainter-{deb,rpm,arch,windows-*,mac-*,android}
           path: out
           merge-multiple: true
       - name: Publish the packages
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTE: "**Mac:** the Mac version (.dmg) is not tested. Nobody has tried it on a real Mac, so parts of it may not work."
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
           MODE: ${{ needs.build.outputs.mode }}
           VERSION: ${{ needs.build.outputs.version }}
@@ -263,7 +308,7 @@ jobs:
           ls -l out
           if [[ $MODE == create ]]; then
             gh release create "$RELEASE_TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-                --title "WorldPainter $VERSION" --generate-notes
+                --title "WorldPainter $VERSION" --notes "$NOTE" --generate-notes
           else
             gh release upload "$RELEASE_TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
           fi
