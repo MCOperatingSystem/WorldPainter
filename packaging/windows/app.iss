@@ -32,6 +32,9 @@ WizardStyle=modern
 UninstallDisplayName=WorldPainter
 CloseApplications=force
 RestartApplications=no
+#ifdef Sign
+SignTool=mcos
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "Put WorldPainter on the desktop"; Flags: unchecked
