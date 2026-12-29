@@ -13,9 +13,11 @@ logs="${XDG_DATA_HOME:-$HOME/.local/share}/worldpainter/logs"
 mkdir -p "$logs"
 log="$logs/launcher.log"
 
-java_major() { # Java home -> major version, from its "release" file
+java_major() { # Java home -> major version, from its "release" file, else from "java -version"
     local v
     v=$(sed -n 's/^JAVA_VERSION="\([^"]*\)".*/\1/p' "$1/release" 2>/dev/null)
+    # Some packages (e.g. Arch's Java 27) ship no "release" file
+    [[ -n $v ]] || v=$("$1/bin/java" -version 2>&1 | sed -n '1s/.*version "\([^"]*\)".*/\1/p')
     v=${v#1.}
     echo "${v%%[.+_-]*}"
 }
